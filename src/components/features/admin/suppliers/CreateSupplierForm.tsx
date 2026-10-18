@@ -11,7 +11,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { useCreateSupplier } from "@/hooks/admin/useAdminSuppliers";
+import {
+  useAdminSuppliers,
+  useCreateSupplier,
+} from "@/hooks/admin/useAdminSuppliers";
 import { ArrowLeft, Eye, EyeOff, Loader2, Save } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -20,6 +23,8 @@ import { useState } from "react";
 export function CreateSupplierForm() {
   const router = useRouter();
   const createMutation = useCreateSupplier();
+  const { data: suppliersData } = useAdminSuppliers();
+  const suppliers = suppliersData?.data?.suppliers || [];
 
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
@@ -28,16 +33,42 @@ export function CreateSupplierForm() {
   const [showApiKey, setShowApiKey] = useState(false);
   const [priorityInt, setPriorityInt] = useState(1);
   const [isActive, setIsActive] = useState(true);
+  const [supplierKind, setSupplierKind] = useState<
+    "standalone" | "parent" | "child"
+  >("standalone");
+  const [protocolKey, setProtocolKey] = useState<"adex_v1" | "msorg_v1">(
+    "adex_v1"
+  );
+  const [parentSupplierId, setParentSupplierId] = useState("");
+  const isProtocolParent = supplierKind === "parent";
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!name || !slug || !apiBase || !apiKey) {
+    if (
+      !name ||
+      !slug ||
+      (!isProtocolParent && (!apiBase || !apiKey)) ||
+      (supplierKind === "child" && !parentSupplierId)
+    ) {
       return;
     }
 
     createMutation.mutate(
-      { name, slug, apiBase, apiKey, priorityInt, isActive },
+      {
+        name,
+        slug,
+        ...(isProtocolParent
+          ? { supplierKind: "parent" as const, protocolKey }
+          : {
+              apiBase,
+              apiKey,
+              parentSupplierId:
+                supplierKind === "child" ? parentSupplierId : null,
+            }),
+        priorityInt,
+        isActive,
+      },
       {
         onSuccess: () => {
           router.push("/admin/dashboard/suppliers");
@@ -76,6 +107,58 @@ export function CreateSupplierForm() {
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid gap-4 md:grid-cols-2">
+              <label className="space-y-2 text-sm font-medium">
+                Supplier relationship
+                <select
+                  aria-label="Supplier relationship"
+                  value={supplierKind}
+                  onChange={(e) =>
+                    setSupplierKind(e.target.value as typeof supplierKind)
+                  }
+                  className="bg-background h-9 w-full rounded-md border px-2"
+                >
+                  <option value="standalone">Standalone supplier</option>
+                  <option value="child">Child supplier using a protocol</option>
+                  <option value="parent">Protocol parent (company)</option>
+                </select>
+              </label>
+              {isProtocolParent ? (
+                <label className="space-y-2 text-sm font-medium">
+                  Protocol
+                  <select
+                    aria-label="Protocol"
+                    value={protocolKey}
+                    onChange={(e) =>
+                      setProtocolKey(e.target.value as typeof protocolKey)
+                    }
+                    className="bg-background h-9 w-full rounded-md border px-2"
+                  >
+                    <option value="adex_v1">ADEX compatible</option>
+                    <option value="msorg_v1">MSORG compatible</option>
+                  </select>
+                </label>
+              ) : supplierKind === "child" ? (
+                <label className="space-y-2 text-sm font-medium">
+                  Protocol parent
+                  <select
+                    aria-label="Protocol parent"
+                    value={parentSupplierId}
+                    onChange={(e) => setParentSupplierId(e.target.value)}
+                    className="bg-background h-9 w-full rounded-md border px-2"
+                  >
+                    <option value="">Choose parent</option>
+                    {suppliers
+                      .filter((s) => s.supplierKind === "parent")
+                      .map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name} · {s.protocolKey}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              ) : null}
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="name">Supplier Name</Label>
                 <Input
@@ -103,45 +186,49 @@ export function CreateSupplierForm() {
               </div>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="apiBase">API Base URL</Label>
-              <Input
-                id="apiBase"
-                value={apiBase}
-                onChange={(e) => setApiBase(e.target.value)}
-                placeholder="https://api.supplier.com/v1"
-                className="font-mono"
-                required
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="apiKey">API Key</Label>
-              <div className="relative">
+            {!isProtocolParent && (
+              <div className="space-y-2">
+                <Label htmlFor="apiBase">API Base URL</Label>
                 <Input
-                  id="apiKey"
-                  type={showApiKey ? "text" : "password"}
-                  value={apiKey}
-                  onChange={(e) => setApiKey(e.target.value)}
-                  placeholder="sk_live_..."
-                  className="pr-10"
+                  id="apiBase"
+                  value={apiBase}
+                  onChange={(e) => setApiBase(e.target.value)}
+                  placeholder="https://api.supplier.com/v1"
+                  className="font-mono"
                   required
                 />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="absolute top-0 right-0 h-full px-3 hover:bg-transparent"
-                  onClick={() => setShowApiKey(!showApiKey)}
-                >
-                  {showApiKey ? (
-                    <EyeOff className="text-muted-foreground h-4 w-4" />
-                  ) : (
-                    <Eye className="text-muted-foreground h-4 w-4" />
-                  )}
-                </Button>
               </div>
-            </div>
+            )}
+
+            {!isProtocolParent && (
+              <div className="space-y-2">
+                <Label htmlFor="apiKey">API Key</Label>
+                <div className="relative">
+                  <Input
+                    id="apiKey"
+                    type={showApiKey ? "text" : "password"}
+                    value={apiKey}
+                    onChange={(e) => setApiKey(e.target.value)}
+                    placeholder="sk_live_..."
+                    className="pr-10"
+                    required
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="absolute top-0 right-0 h-full px-3 hover:bg-transparent"
+                    onClick={() => setShowApiKey(!showApiKey)}
+                  >
+                    {showApiKey ? (
+                      <EyeOff className="text-muted-foreground h-4 w-4" />
+                    ) : (
+                      <Eye className="text-muted-foreground h-4 w-4" />
+                    )}
+                  </Button>
+                </div>
+              </div>
+            )}
 
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">

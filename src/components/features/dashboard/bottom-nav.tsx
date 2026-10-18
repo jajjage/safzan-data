@@ -39,10 +39,16 @@ export function BottomNav() {
 
   const showBecomeReseller = user?.role === "user";
   const isReseller = user?.role === "reseller";
+  const isApiUser = user?.role === "api_user";
 
-  const navItems = isReseller
-    ? [...baseNavItems.slice(0, 2), resellerNavItem, ...baseNavItems.slice(2)]
-    : baseNavItems;
+  const navItems =
+    isReseller || isApiUser
+      ? [
+          ...baseNavItems.slice(0, 2),
+          { ...resellerNavItem, label: isApiUser ? "API" : "Reseller" },
+          ...baseNavItems.slice(2),
+        ]
+      : baseNavItems;
 
   useEffect(() => {
     if (isReseller) {

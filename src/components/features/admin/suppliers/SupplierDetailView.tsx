@@ -21,8 +21,16 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import {
+  useAdminSuppliers,
   useAdminSupplier,
   useUpdateSupplier,
 } from "@/hooks/admin/useAdminSuppliers";
@@ -38,6 +46,8 @@ interface SupplierDetailViewProps {
 export function SupplierDetailView({ supplierId }: SupplierDetailViewProps) {
   const { data, isLoading, isError, refetch } = useAdminSupplier(supplierId);
   const updateMutation = useUpdateSupplier();
+  const { data: suppliersData } = useAdminSuppliers();
+  const allSuppliers = suppliersData?.data?.suppliers || [];
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [editName, setEditName] = useState("");
   const [editApiBase, setEditApiBase] = useState("");
@@ -45,6 +55,10 @@ export function SupplierDetailView({ supplierId }: SupplierDetailViewProps) {
   const [showApiKey, setShowApiKey] = useState(false);
   const [editPriority, setEditPriority] = useState(1);
   const [editIsActive, setEditIsActive] = useState(true);
+  const [editParentSupplierId, setEditParentSupplierId] = useState("");
+  const [editProtocolKey, setEditProtocolKey] = useState<
+    "adex_v1" | "msorg_v1"
+  >("adex_v1");
 
   const supplier = data?.data;
 
@@ -55,6 +69,10 @@ export function SupplierDetailView({ supplierId }: SupplierDetailViewProps) {
       setEditApiKey("");
       setEditPriority(supplier.priorityInt);
       setEditIsActive(supplier.isActive);
+      setEditParentSupplierId(supplier.parentSupplierId || "");
+      setEditProtocolKey(
+        supplier.protocolKey === "msorg_v1" ? "msorg_v1" : "adex_v1"
+      );
       setIsEditOpen(true);
     }
   };
@@ -65,10 +83,14 @@ export function SupplierDetailView({ supplierId }: SupplierDetailViewProps) {
         supplierId,
         data: {
           name: editName,
-          apiBase: editApiBase,
+          apiBase:
+            supplier?.supplierKind === "parent" ? undefined : editApiBase,
           ...(editApiKey && { apiKey: editApiKey }),
           priorityInt: editPriority,
           isActive: editIsActive,
+          ...(supplier?.supplierKind === "parent"
+            ? { protocolKey: editProtocolKey }
+            : { parentSupplierId: editParentSupplierId || null }),
         },
       },
       {
@@ -135,6 +157,57 @@ export function SupplierDetailView({ supplierId }: SupplierDetailViewProps) {
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-4">
+              {supplier.supplierKind === "parent" ? (
+                <div className="space-y-2">
+                  <Label htmlFor="editProtocolKey">Protocol</Label>
+                  <Select
+                    value={editProtocolKey}
+                    onValueChange={(value) =>
+                      setEditProtocolKey(value as typeof editProtocolKey)
+                    }
+                  >
+                    <SelectTrigger id="editProtocolKey">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="adex_v1">ADEX compatible</SelectItem>
+                      <SelectItem value="msorg_v1">MSORG compatible</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <Label htmlFor="editParentSupplierId">Protocol parent</Label>
+                  <Select
+                    value={editParentSupplierId || "standalone"}
+                    onValueChange={(value) =>
+                      setEditParentSupplierId(
+                        value === "standalone" ? "" : value
+                      )
+                    }
+                  >
+                    <SelectTrigger id="editParentSupplierId">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="standalone">
+                        Standalone (no parent)
+                      </SelectItem>
+                      {allSuppliers
+                        .filter(
+                          (item) =>
+                            item.supplierKind === "parent" &&
+                            item.id !== supplier.id
+                        )
+                        .map((item) => (
+                          <SelectItem key={item.id} value={item.id}>
+                            {item.name} · {item.protocolKey}
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
               <div className="space-y-2">
                 <Label htmlFor="name">Name</Label>
                 <Input
@@ -228,6 +301,16 @@ export function SupplierDetailView({ supplierId }: SupplierDetailViewProps) {
         <CardContent className="space-y-4">
           <InfoRow label="Supplier ID" value={supplier.id} mono />
           <InfoRow label="Slug" value={supplier.slug} mono />
+          <InfoRow
+            label="Relationship"
+            value={
+              supplier.supplierKind === "parent"
+                ? `Protocol parent (${supplier.protocolKey})`
+                : supplier.parentSupplierId
+                  ? `Child of ${allSuppliers.find((item) => item.id === supplier.parentSupplierId)?.name || "protocol parent"}`
+                  : "Standalone supplier"
+            }
+          />
           <InfoRow label="API Base URL" value={supplier.apiBase} mono />
           <InfoRow label="API Key" value={supplier.apiKey || "••••••••"} mono />
           <InfoRow label="Priority" value={supplier.priorityInt.toString()} />

@@ -150,6 +150,40 @@ echo $response;`,
       </div>
 
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <Card className="border-primary/20">
+          <CardHeader>
+            <CardTitle>Public V1 · ADEX and MSORG compatible</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-muted-foreground text-sm">
+              Use the same Nexus public contract for products fulfilled through
+              ADEX or MSORG child suppliers. Responses are synchronous; webhooks
+              are optional status notifications.
+            </p>
+            <p className="text-sm">
+              <strong>Network IDs</strong> — ADEX: MTN 1, AIRTEL 2, GLO 3,
+              9MOBILE 4. MSORG: MTN 1, GLO 2, 9MOBILE 3, AIRTEL 4, SMILE 5.
+            </p>
+            <pre className="overflow-x-auto rounded-lg bg-slate-950 p-4 text-xs text-white">{`POST /api/data
+Authorization: Token YOUR_NEXUS_API_KEY
+Content-Type: application/json
+
+{"network":1,"phone":"07062723822","data_plan":1,"bypass":false,"request-id":"Data_unique_id"}
+
+POST /api/topup
+Authorization: Token YOUR_NEXUS_API_KEY
+Content-Type: application/json
+
+{"network":1,"phone":"08166990365","plan_type":"VTU","amount":100,"bypass":false,"request-id":"Airtime_unique_id"}`}</pre>
+            <p className="text-muted-foreground text-xs">
+              ADEX-compatible clients can validate separately created
+              credentials through POST /api/user with Basic
+              base64(username:password). Direct requests use the Nexus API key
+              as a Token.
+            </p>
+          </CardContent>
+        </Card>
+
         {/* Navigation Tabs */}
         <div className="mb-8 flex flex-wrap gap-2 border-b border-slate-200 pb-4 dark:border-slate-800">
           <button

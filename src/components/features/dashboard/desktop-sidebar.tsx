@@ -42,6 +42,11 @@ const resellerItems = [
 const resellerApiItems = [
   { label: "API Keys", icon: Key, href: "/dashboard/reseller/api-keys" },
   {
+    label: "ADEX Credentials",
+    icon: Key,
+    href: "/dashboard/reseller/api-keys#adex-credentials",
+  },
+  {
     label: "Webhook Config",
     icon: Link2,
     href: "/dashboard/reseller/webhook-config",
@@ -114,28 +119,31 @@ export function DesktopSidebar({ className }: { className?: string }) {
           ))}
 
           {/* Reseller Section - Only visible to resellers */}
-          {isReseller && (
+          {(isReseller || user?.role === "api_user") && (
             <>
               <Separator className="my-2" />
               <span className="text-muted-foreground px-3 text-xs font-medium tracking-wider uppercase">
-                Reseller Tools
+                {user?.role === "api_user"
+                  ? "Developer Tools"
+                  : "Reseller Tools"}
               </span>
-              {resellerItems.map((item) => (
-                <Link
-                  href={item.href}
-                  key={item.label}
-                  className={cn(
-                    "flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition-colors",
-                    pathname === item.href ||
-                      pathname.startsWith(item.href + "/")
-                      ? "bg-primary/10 text-primary"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                  )}
-                >
-                  <item.icon className="size-5" />
-                  <span>{item.label}</span>
-                </Link>
-              ))}
+              {isReseller &&
+                resellerItems.map((item) => (
+                  <Link
+                    href={item.href}
+                    key={item.label}
+                    className={cn(
+                      "flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition-colors",
+                      pathname === item.href ||
+                        pathname.startsWith(item.href + "/")
+                        ? "bg-primary/10 text-primary"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                    )}
+                  >
+                    <item.icon className="size-5" />
+                    <span>{item.label}</span>
+                  </Link>
+                ))}
               {canAccessApi ? (
                 resellerApiItems.map((item) => (
                   <Link

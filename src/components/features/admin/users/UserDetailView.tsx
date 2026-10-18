@@ -65,6 +65,8 @@ import {
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { UserActivityTable } from "../audit/UserActivityTable";
+import { AdminActivityOverviewCard } from "./AdminActivityOverviewCard";
+import { AdminUserActivityTabs } from "./AdminUserActivityTabs";
 import { Setup2FAModal } from "./Setup2FAModal";
 
 interface UserDetailViewProps {
@@ -180,6 +182,8 @@ export function UserDetailView({ userId }: UserDetailViewProps) {
         </div>
       </div>
 
+      <AdminActivityOverviewCard userId={userId} />
+
       <div className="grid gap-6 md:grid-cols-2">
         {/* Profile Card */}
         <Card>
@@ -268,7 +272,11 @@ export function UserDetailView({ userId }: UserDetailViewProps) {
           </CardHeader>
           <CardContent className="space-y-4">
             {/* Reset Password Modal */}
-            <ResetPasswordModal userId={userId} userName={user?.fullName} userEmail={user?.email} />
+            <ResetPasswordModal
+              userId={userId}
+              userName={user?.fullName}
+              userEmail={user?.email}
+            />
             <div className="bg-muted rounded-lg p-4 text-center">
               <p className="text-muted-foreground text-sm">Current Balance</p>
               <p className="text-3xl font-bold">
@@ -601,6 +609,7 @@ export function UserDetailView({ userId }: UserDetailViewProps) {
       </div>
 
       {/* User Activity Log */}
+      <AdminUserActivityTabs userId={userId} />
       <UserActivityTable userId={userId} />
 
       {/* Setup 2FA Modal */}

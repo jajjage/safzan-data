@@ -2,6 +2,7 @@ import { ResellerApiPurchaseAnalyticsSection } from "@/components/features/admin
 import { ResellerApiCircuitBreakersPanel } from "@/components/features/admin/reseller-api/ResellerApiCircuitBreakersPanel";
 import { ResellerApiDeliveriesTable } from "@/components/features/admin/reseller-api/ResellerApiDeliveriesTable";
 import { ResellerApiOverviewCards } from "@/components/features/admin/reseller-api/ResellerApiOverviewCards";
+import { UnifiedApiOperationsDashboard } from "@/components/features/admin/reseller-api/UnifiedApiOperationsDashboard";
 
 export default function AdminResellerApiPage() {
   return (
@@ -13,6 +14,7 @@ export default function AdminResellerApiPage() {
         </p>
       </div>
 
+      <UnifiedApiOperationsDashboard />
       <ResellerApiPurchaseAnalyticsSection />
       <ResellerApiOverviewCards />
       <ResellerApiDeliveriesTable />
