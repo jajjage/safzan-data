@@ -10,6 +10,13 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import {
   useAdminSuppliers,
@@ -30,6 +37,16 @@ export function CreateSupplierForm() {
   const [slug, setSlug] = useState("");
   const [apiBase, setApiBase] = useState("");
   const [apiKey, setApiKey] = useState("");
+  const [vtpassAuthType, setVtpassAuthType] = useState<"apiKey" | "basic">(
+    "apiKey"
+  );
+  const [vtpassApiKey, setVtpassApiKey] = useState("");
+  const [vtpassPublicKey, setVtpassPublicKey] = useState("");
+  const [vtpassSecretKey, setVtpassSecretKey] = useState("");
+  const [vtpassUsername, setVtpassUsername] = useState("");
+  const [vtpassPassword, setVtpassPassword] = useState("");
+  const [mssUsername, setMssUsername] = useState("");
+  const [mssPassword, setMssPassword] = useState("");
   const [showApiKey, setShowApiKey] = useState(false);
   const [priorityInt, setPriorityInt] = useState(1);
   const [isActive, setIsActive] = useState(true);
@@ -42,15 +59,61 @@ export function CreateSupplierForm() {
   const [parentSupplierId, setParentSupplierId] = useState("");
   const isProtocolParent = supplierKind === "parent";
 
+  const normalizedSlug = slug.trim().toLowerCase();
+  const isVtpass = normalizedSlug === "vtpass";
+  const isMssDataSub =
+    normalizedSlug === "mssdata" ||
+    normalizedSlug === "mss-data" ||
+    normalizedSlug === "mssdatasub" ||
+    normalizedSlug === "mss-data-sub" ||
+    normalizedSlug === "mss data sub";
+  const resolvedApiKey = isVtpass
+    ? vtpassAuthType === "apiKey"
+      ? JSON.stringify({
+          apiKey: vtpassApiKey.trim(),
+          publicKey: vtpassPublicKey.trim(),
+          secretKey: vtpassSecretKey.trim(),
+        })
+      : JSON.stringify({
+          username: vtpassUsername.trim(),
+          password: vtpassPassword.trim(),
+        })
+    : isMssDataSub
+      ? JSON.stringify({
+          username: mssUsername.trim(),
+          password: mssPassword.trim(),
+        })
+      : apiKey.trim();
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
+    if (!name || !slug || (!isProtocolParent && !apiBase)) {
+      return;
+    }
+    if (supplierKind === "child" && !parentSupplierId) return;
+
     if (
-      !name ||
-      !slug ||
-      (!isProtocolParent && (!apiBase || !apiKey)) ||
-      (supplierKind === "child" && !parentSupplierId)
+      isVtpass &&
+      vtpassAuthType === "apiKey" &&
+      (!vtpassApiKey || !vtpassPublicKey || !vtpassSecretKey)
     ) {
+      return;
+    }
+
+    if (
+      isVtpass &&
+      vtpassAuthType === "basic" &&
+      (!vtpassUsername || !vtpassPassword)
+    ) {
+      return;
+    }
+
+    if (isMssDataSub && (!mssUsername || !mssPassword)) {
+      return;
+    }
+
+    if (!isProtocolParent && !isVtpass && !isMssDataSub && !apiKey) {
       return;
     }
 
@@ -58,11 +121,12 @@ export function CreateSupplierForm() {
       {
         name,
         slug,
+        supplierKind,
         ...(isProtocolParent
-          ? { supplierKind: "parent" as const, protocolKey }
+          ? { protocolKey }
           : {
               apiBase,
-              apiKey,
+              apiKey: resolvedApiKey,
               parentSupplierId:
                 supplierKind === "child" ? parentSupplierId : null,
             }),
@@ -82,6 +146,25 @@ export function CreateSupplierForm() {
     setName(value);
     if (!slug || slug === name.toLowerCase().replace(/\s+/g, "-")) {
       setSlug(value.toLowerCase().replace(/\s+/g, "-"));
+    }
+  };
+
+  const handleSlugChange = (value: string) => {
+    setSlug(value);
+    if (value.trim().toLowerCase() === "vtpass" && !apiBase) {
+      setApiBase("https://vtpass.com/api");
+    }
+    if (
+      [
+        "mssdata",
+        "mss-data",
+        "mssdatasub",
+        "mss-data-sub",
+        "mss data sub",
+      ].includes(value.trim().toLowerCase()) &&
+      !apiBase
+    ) {
+      setApiBase("https://mssdatasub.com/api");
     }
   };
 
@@ -107,55 +190,73 @@ export function CreateSupplierForm() {
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid gap-4 md:grid-cols-2">
-              <label className="space-y-2 text-sm font-medium">
-                Supplier relationship
-                <select
-                  aria-label="Supplier relationship"
+              <div className="space-y-2">
+                <Label htmlFor="supplierKind">Supplier relationship</Label>
+                <Select
                   value={supplierKind}
-                  onChange={(e) =>
-                    setSupplierKind(e.target.value as typeof supplierKind)
+                  onValueChange={(value) =>
+                    setSupplierKind(value as typeof supplierKind)
                   }
-                  className="bg-background h-9 w-full rounded-md border px-2"
                 >
-                  <option value="standalone">Standalone supplier</option>
-                  <option value="child">Child supplier using a protocol</option>
-                  <option value="parent">Protocol parent (company)</option>
-                </select>
-              </label>
+                  <SelectTrigger id="supplierKind">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="standalone">
+                      Standalone supplier
+                    </SelectItem>
+                    <SelectItem value="child">
+                      Child supplier using a protocol
+                    </SelectItem>
+                    <SelectItem value="parent">
+                      Protocol parent (company)
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
               {isProtocolParent ? (
-                <label className="space-y-2 text-sm font-medium">
-                  Protocol
-                  <select
-                    aria-label="Protocol"
+                <div className="space-y-2">
+                  <Label htmlFor="protocolKey">Protocol</Label>
+                  <Select
                     value={protocolKey}
-                    onChange={(e) =>
-                      setProtocolKey(e.target.value as typeof protocolKey)
+                    onValueChange={(value) =>
+                      setProtocolKey(value as typeof protocolKey)
                     }
-                    className="bg-background h-9 w-full rounded-md border px-2"
                   >
-                    <option value="adex_v1">ADEX compatible</option>
-                    <option value="msorg_v1">MSORG compatible</option>
-                  </select>
-                </label>
+                    <SelectTrigger id="protocolKey">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="adex_v1">ADEX compatible</SelectItem>
+                      <SelectItem value="msorg_v1">MSORG compatible</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               ) : supplierKind === "child" ? (
-                <label className="space-y-2 text-sm font-medium">
-                  Protocol parent
-                  <select
-                    aria-label="Protocol parent"
+                <div className="space-y-2">
+                  <Label htmlFor="parentSupplierId">Protocol parent</Label>
+                  <Select
                     value={parentSupplierId}
-                    onChange={(e) => setParentSupplierId(e.target.value)}
-                    className="bg-background h-9 w-full rounded-md border px-2"
+                    onValueChange={setParentSupplierId}
                   >
-                    <option value="">Choose parent</option>
-                    {suppliers
-                      .filter((s) => s.supplierKind === "parent")
-                      .map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name} · {s.protocolKey}
-                        </option>
-                      ))}
-                  </select>
-                </label>
+                    <SelectTrigger id="parentSupplierId">
+                      <SelectValue placeholder="Choose protocol parent" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {suppliers
+                        .filter(
+                          (supplier) =>
+                            supplier.supplierKind === "parent" &&
+                            supplier.isActive
+                        )
+                        .map((supplier) => (
+                          <SelectItem key={supplier.id} value={supplier.id}>
+                            {supplier.name} · {supplier.protocolKey}
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                </div>
               ) : null}
             </div>
             <div className="grid gap-4 md:grid-cols-2">
@@ -175,7 +276,7 @@ export function CreateSupplierForm() {
                 <Input
                   id="slug"
                   value={slug}
-                  onChange={(e) => setSlug(e.target.value)}
+                  onChange={(e) => handleSlugChange(e.target.value)}
                   placeholder="my-supplier"
                   className="font-mono"
                   required
@@ -200,7 +301,140 @@ export function CreateSupplierForm() {
               </div>
             )}
 
-            {!isProtocolParent && (
+            {isProtocolParent ? (
+              <p className="bg-muted/30 text-muted-foreground rounded-md border p-3 text-sm">
+                This parent defines the compatible API contract. Add child
+                suppliers under it to configure each provider endpoint and
+                credential set.
+              </p>
+            ) : isVtpass ? (
+              <div className="space-y-3 rounded-lg border p-4">
+                <div>
+                  <Label>VTpass Authentication</Label>
+                  <p className="text-muted-foreground text-xs">
+                    API keys are preferred. Basic auth is available for older
+                    VTpass account setups.
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="vtpassAuthType">Auth Type</Label>
+                  <Select
+                    value={vtpassAuthType}
+                    onValueChange={(value) =>
+                      setVtpassAuthType(value as "apiKey" | "basic")
+                    }
+                  >
+                    <SelectTrigger id="vtpassAuthType">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="apiKey">API keys</SelectItem>
+                      <SelectItem value="basic">
+                        Basic username/password
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {vtpassAuthType === "apiKey" ? (
+                  <>
+                    <SecretInput
+                      id="vtpassApiKey"
+                      label="Static API Key"
+                      value={vtpassApiKey}
+                      onChange={setVtpassApiKey}
+                      placeholder="xxxxxxxxxxxxxxxxxxxx"
+                      visible={showApiKey}
+                    />
+                    <SecretInput
+                      id="vtpassPublicKey"
+                      label="Public Key"
+                      value={vtpassPublicKey}
+                      onChange={setVtpassPublicKey}
+                      placeholder="PK_xxxxxxxxxxxxxxxxx"
+                      visible={showApiKey}
+                    />
+                    <SecretInput
+                      id="vtpassSecretKey"
+                      label="Secret Key"
+                      value={vtpassSecretKey}
+                      onChange={setVtpassSecretKey}
+                      placeholder="SK_xxxxxxxxxxxxxxxxx"
+                      visible={showApiKey}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <SecretInput
+                      id="vtpassUsername"
+                      label="Username / Email"
+                      value={vtpassUsername}
+                      onChange={setVtpassUsername}
+                      placeholder="merchant@example.com"
+                      visible={showApiKey}
+                    />
+                    <SecretInput
+                      id="vtpassPassword"
+                      label="Password"
+                      value={vtpassPassword}
+                      onChange={setVtpassPassword}
+                      placeholder="VTpass password"
+                      visible={showApiKey}
+                    />
+                  </>
+                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowApiKey(!showApiKey)}
+                >
+                  {showApiKey ? (
+                    <EyeOff className="mr-2 h-4 w-4" />
+                  ) : (
+                    <Eye className="mr-2 h-4 w-4" />
+                  )}
+                  {showApiKey ? "Hide keys" : "Show keys"}
+                </Button>
+              </div>
+            ) : isMssDataSub ? (
+              <div className="space-y-3 rounded-lg border p-4">
+                <div>
+                  <Label>Mssdatasub Credentials</Label>
+                  <p className="text-muted-foreground text-xs">
+                    Please provide the username and password for Mssdatasub.
+                  </p>
+                </div>
+                <SecretInput
+                  id="mssUsername"
+                  label="Username"
+                  value={mssUsername}
+                  onChange={setMssUsername}
+                  placeholder="Mssdatasub username"
+                  visible={showApiKey}
+                />
+                <SecretInput
+                  id="mssPassword"
+                  label="Password"
+                  value={mssPassword}
+                  onChange={setMssPassword}
+                  placeholder="Mssdatasub password"
+                  visible={showApiKey}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowApiKey(!showApiKey)}
+                >
+                  {showApiKey ? (
+                    <EyeOff className="mr-2 h-4 w-4" />
+                  ) : (
+                    <Eye className="mr-2 h-4 w-4" />
+                  )}
+                  {showApiKey ? "Hide credentials" : "Show credentials"}
+                </Button>
+              </div>
+            ) : (
               <div className="space-y-2">
                 <Label htmlFor="apiKey">API Key</Label>
                 <div className="relative">
@@ -276,6 +510,37 @@ export function CreateSupplierForm() {
           </form>
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+function SecretInput({
+  id,
+  label,
+  value,
+  onChange,
+  placeholder,
+  visible,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+  visible: boolean;
+}) {
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={id}>{label}</Label>
+      <Input
+        id={id}
+        type={visible ? "text" : "password"}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="font-mono"
+        required
+      />
     </div>
   );
 }
