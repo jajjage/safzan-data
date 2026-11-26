@@ -167,7 +167,9 @@ export function SupplierDetailView({ supplierId }: SupplierDetailViewProps) {
           name: editName,
           slug: editSlug,
           apiBase:
-            supplier?.supplierKind === "parent" ? undefined : editApiBase,
+            supplier?.protocolKey && !supplier.parentSupplierId
+              ? undefined
+              : editApiBase,
           ...(isVtpass
             ? vtpassKeyPayload && { apiKey: vtpassKeyPayload }
             : isMssDataSub
@@ -175,7 +177,7 @@ export function SupplierDetailView({ supplierId }: SupplierDetailViewProps) {
               : editApiKey && { apiKey: editApiKey }),
           priorityInt: editPriority,
           isActive: editIsActive,
-          ...(supplier?.supplierKind === "parent"
+          ...(supplier?.protocolKey && !supplier.parentSupplierId
             ? { protocolKey: editProtocolKey }
             : { parentSupplierId: editParentSupplierId || null }),
         },
@@ -244,7 +246,7 @@ export function SupplierDetailView({ supplierId }: SupplierDetailViewProps) {
               </DialogDescription>
             </DialogHeader>
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto py-4 pr-1">
-              {supplier.supplierKind === "parent" ? (
+              {supplier.protocolKey && !supplier.parentSupplierId ? (
                 <div className="space-y-2">
                   <Label htmlFor="editProtocolKey">Protocol</Label>
                   <Select
@@ -283,7 +285,8 @@ export function SupplierDetailView({ supplierId }: SupplierDetailViewProps) {
                       {allSuppliers
                         .filter(
                           (item) =>
-                            item.supplierKind === "parent" &&
+                            Boolean(item.protocolKey) &&
+                            !item.parentSupplierId &&
                             item.id !== supplier.id &&
                             item.isActive
                         )
@@ -535,7 +538,7 @@ export function SupplierDetailView({ supplierId }: SupplierDetailViewProps) {
           <InfoRow
             label="Relationship"
             value={
-              supplier.supplierKind === "parent"
+              supplier.protocolKey && !supplier.parentSupplierId
                 ? `Protocol parent (${supplier.protocolKey})`
                 : supplier.parentSupplierId
                   ? `Child of ${allSuppliers.find((item) => item.id === supplier.parentSupplierId)?.name || "protocol parent"}`

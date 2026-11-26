@@ -246,7 +246,8 @@ export function CreateSupplierForm() {
                       {suppliers
                         .filter(
                           (supplier) =>
-                            supplier.supplierKind === "parent" &&
+                            Boolean(supplier.protocolKey) &&
+                            !supplier.parentSupplierId &&
                             supplier.isActive
                         )
                         .map((supplier) => (
