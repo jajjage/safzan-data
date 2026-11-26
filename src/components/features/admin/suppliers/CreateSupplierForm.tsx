@@ -50,14 +50,11 @@ export function CreateSupplierForm() {
   const [showApiKey, setShowApiKey] = useState(false);
   const [priorityInt, setPriorityInt] = useState(1);
   const [isActive, setIsActive] = useState(true);
-  const [supplierKind, setSupplierKind] = useState<
-    "standalone" | "parent" | "child"
-  >("standalone");
-  const [protocolKey, setProtocolKey] = useState<"adex_v1" | "msorg_v1">(
-    "adex_v1"
+  const [supplierKind, setSupplierKind] = useState<"standalone" | "child">(
+    "standalone"
   );
   const [parentSupplierId, setParentSupplierId] = useState("");
-  const isProtocolParent = supplierKind === "parent";
+  const isProtocolParent = false;
 
   const normalizedSlug = slug.trim().toLowerCase();
   const isVtpass = normalizedSlug === "vtpass";
@@ -122,14 +119,9 @@ export function CreateSupplierForm() {
         name,
         slug,
         supplierKind,
-        ...(isProtocolParent
-          ? { protocolKey }
-          : {
-              apiBase,
-              apiKey: resolvedApiKey,
-              parentSupplierId:
-                supplierKind === "child" ? parentSupplierId : null,
-            }),
+        apiBase,
+        apiKey: resolvedApiKey,
+        parentSupplierId: supplierKind === "child" ? parentSupplierId : null,
         priorityInt,
         isActive,
       },
@@ -206,33 +198,12 @@ export function CreateSupplierForm() {
                       Standalone supplier
                     </SelectItem>
                     <SelectItem value="child">
-                      Child supplier using a protocol
-                    </SelectItem>
-                    <SelectItem value="parent">
-                      Protocol parent (company)
+                      Child supplier under ADEX or MSORG
                     </SelectItem>
                   </SelectContent>
                 </Select>
               </div>
-              {isProtocolParent ? (
-                <div className="space-y-2">
-                  <Label htmlFor="protocolKey">Protocol</Label>
-                  <Select
-                    value={protocolKey}
-                    onValueChange={(value) =>
-                      setProtocolKey(value as typeof protocolKey)
-                    }
-                  >
-                    <SelectTrigger id="protocolKey">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="adex_v1">ADEX compatible</SelectItem>
-                      <SelectItem value="msorg_v1">MSORG compatible</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              ) : supplierKind === "child" ? (
+              {supplierKind === "child" ? (
                 <div className="space-y-2">
                   <Label htmlFor="parentSupplierId">Protocol parent</Label>
                   <Select
@@ -240,7 +211,7 @@ export function CreateSupplierForm() {
                     onValueChange={setParentSupplierId}
                   >
                     <SelectTrigger id="parentSupplierId">
-                      <SelectValue placeholder="Choose protocol parent" />
+                      <SelectValue placeholder="Choose ADEX or MSORG" />
                     </SelectTrigger>
                     <SelectContent>
                       {suppliers
