@@ -26,6 +26,7 @@ import {
   Announcement,
   AnnouncementAudienceType,
   AnnouncementPayload,
+  AnnouncementUserOption,
 } from "@/types/admin/announcement.types";
 import { MegaphoneIcon, PencilIcon, TrashIcon } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -56,6 +57,9 @@ export function AnnouncementManagement() {
   const [form, setForm] = useState<AnnouncementPayload>(emptyForm);
   const [editing, setEditing] = useState<Announcement | null>(null);
   const [userSearch, setUserSearch] = useState("");
+  const [knownUsers, setKnownUsers] = useState<
+    Record<string, AnnouncementUserOption>
+  >({});
   const { data, isLoading, isError, refetch } = useAdminAnnouncements();
   const usersQuery = useAdminUsers({
     page: 1,
@@ -72,8 +76,18 @@ export function AnnouncementManagement() {
   const announcements = data?.data || [];
   const users = usersQuery.data?.data?.users || [];
   const selectedUsers = useMemo(
-    () => users.filter((user) => form.recipientUserIds.includes(user.userId)),
-    [form.recipientUserIds, users]
+    () =>
+      form.recipientUserIds.map(
+        (userId) =>
+          knownUsers[userId] ?? {
+            id: userId,
+            userId,
+            fullName: `User ${userId.slice(0, 8)}`,
+            email: "",
+            phoneNumber: "",
+          }
+      ),
+    [form.recipientUserIds, knownUsers]
   );
 
   const isSaving = createMutation.isPending || updateMutation.isPending;
@@ -115,13 +129,14 @@ export function AnnouncementManagement() {
     });
   };
 
-  const toggleUser = (userId: string) => {
+  const toggleUser = (user: AnnouncementUserOption) => {
     setForm((current) => ({
       ...current,
-      recipientUserIds: current.recipientUserIds.includes(userId)
-        ? current.recipientUserIds.filter((id) => id !== userId)
-        : [...current.recipientUserIds, userId],
+      recipientUserIds: current.recipientUserIds.includes(user.userId)
+        ? current.recipientUserIds.filter((id) => id !== user.userId)
+        : [...current.recipientUserIds, user.userId],
     }));
+    setKnownUsers((current) => ({ ...current, [user.userId]: user }));
   };
 
   return (
@@ -212,11 +227,28 @@ export function AnnouncementManagement() {
                 placeholder="Search by name, email, or phone"
               />
               <div className="grid max-h-48 gap-2 overflow-y-auto">
+                {usersQuery.isLoading && (
+                  <p className="text-muted-foreground text-sm">
+                    Loading users…
+                  </p>
+                )}
+                {usersQuery.isError && (
+                  <p className="text-destructive text-sm">
+                    Could not load users. Try searching again.
+                  </p>
+                )}
+                {!usersQuery.isLoading &&
+                  !usersQuery.isError &&
+                  users.length === 0 && (
+                    <p className="text-muted-foreground text-sm">
+                      No users found.
+                    </p>
+                  )}
                 {users.map((user) => (
                   <button
                     key={user.userId}
                     type="button"
-                    onClick={() => toggleUser(user.userId)}
+                    onClick={() => toggleUser(user)}
                     className="hover:bg-muted flex items-center justify-between rounded-md border px-3 py-2 text-left text-sm"
                   >
                     <span>
@@ -237,6 +269,22 @@ export function AnnouncementManagement() {
                   ? `: ${selectedUsers.map((user) => user.fullName).join(", ")}`
                   : ""}
               </p>
+              {selectedUsers.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {selectedUsers.map((user) => (
+                    <Button
+                      key={user.userId}
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => toggleUser(user)}
+                      aria-label={`Remove ${user.fullName} from recipients`}
+                    >
+                      {user.fullName} ×
+                    </Button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
           <div className="flex gap-2">
@@ -263,7 +311,7 @@ export function AnnouncementManagement() {
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>Dashboard Announcement Modals</CardTitle>
+          <CardTitle>Dashboard Announcements</CardTitle>
           <Button variant="outline" size="sm" onClick={() => refetch()}>
             Refresh
           </Button>
