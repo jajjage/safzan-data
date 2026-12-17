@@ -12,34 +12,49 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
+import type { ReactNode } from "react";
 
 export function TodaySnapshotCard() {
-  const { data, isLoading, error } = useTodaySnapshot();
-
-  const formatCurrency = (value: number) =>
+  const { data: snapshot, isLoading, error } = useTodaySnapshot();
+  const money = (value: number) =>
     new Intl.NumberFormat("en-NG", {
       style: "currency",
       currency: "NGN",
       maximumFractionDigits: 0,
     }).format(value);
+  const number = (value: number) => value.toLocaleString();
+  const color = (value: string) =>
+    value.startsWith("+")
+      ? "text-green-600"
+      : value.startsWith("-")
+        ? "text-red-600"
+        : "text-muted-foreground";
+  const icon = (value: string) =>
+    value.startsWith("+") ? (
+      <ArrowUpRight className="h-4 w-4 text-green-600" />
+    ) : value.startsWith("-") ? (
+      <ArrowDownRight className="h-4 w-4 text-red-600" />
+    ) : null;
+  const delta = (value?: string) => value || "0%";
+  const stat = (
+    label: string,
+    value: string,
+    leading?: ReactNode,
+    detail?: ReactNode
+  ) => (
+    <div className="bg-muted/50 space-y-1 rounded-lg p-4">
+      <div className="flex items-center gap-2">
+        {leading}
+        <p className="text-muted-foreground text-xs tracking-wide uppercase">
+          {label}
+        </p>
+      </div>
+      <p className="text-2xl font-bold">{value}</p>
+      {detail}
+    </div>
+  );
 
-  const formatNumber = (value: number) => value.toLocaleString();
-
-  const getDeltaColor = (percent: string) => {
-    if (percent.startsWith("+")) return "text-green-600";
-    if (percent.startsWith("-")) return "text-red-600";
-    return "text-muted-foreground";
-  };
-
-  const getDeltaIcon = (percent: string) => {
-    if (percent.startsWith("+"))
-      return <ArrowUpRight className="h-4 w-4 text-green-600" />;
-    if (percent.startsWith("-"))
-      return <ArrowDownRight className="h-4 w-4 text-red-600" />;
-    return null;
-  };
-
-  if (error) {
+  if (error)
     return (
       <Card>
         <CardContent className="text-destructive py-8 text-center">
@@ -47,9 +62,7 @@ export function TodaySnapshotCard() {
         </CardContent>
       </Card>
     );
-  }
-
-  if (isLoading) {
+  if (isLoading)
     return (
       <Card>
         <CardHeader>
@@ -64,9 +77,20 @@ export function TodaySnapshotCard() {
         </CardContent>
       </Card>
     );
-  }
 
-  const snapshot = data;
+  const tx = snapshot?.transactions;
+  const yesterday = snapshot?.comparedToYesterday;
+  const txDelta = delta(
+    yesterday?.attemptedTransactionsDeltaPercent ??
+      yesterday?.transactionsDeltaPercent
+  );
+  const volumeDelta = delta(yesterday?.volumeDeltaPercent);
+  const status = [
+    ["Successful", tx?.successCount ?? tx?.successful ?? 0, "green"],
+    ["Failed", tx?.failedCount ?? tx?.failed ?? 0, "red"],
+    ["Pending", tx?.pendingCount ?? tx?.pending ?? 0, "amber"],
+    ["Reversed", tx?.reversedCount ?? tx?.reversed ?? 0, "purple"],
+  ] as const;
 
   return (
     <Card>
@@ -78,145 +102,93 @@ export function TodaySnapshotCard() {
       </CardHeader>
       <CardContent>
         <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
-          {/* Transactions */}
-          <div className="bg-muted/50 space-y-1 rounded-lg p-4">
-            <p className="text-muted-foreground text-xs tracking-wide uppercase">
-              Transactions
-            </p>
-            <p className="text-2xl font-bold">
-              {formatNumber(snapshot?.transactions.count || 0)}
-            </p>
+          {stat(
+            "Attempted Tx",
+            number(tx?.attemptedCount ?? tx?.count ?? 0),
+            undefined,
             <div className="flex items-center gap-1 text-sm">
-              {getDeltaIcon(
-                snapshot?.comparedToYesterday.transactionsDeltaPercent || "0%"
-              )}
-              <span
-                className={getDeltaColor(
-                  snapshot?.comparedToYesterday.transactionsDeltaPercent || "0%"
-                )}
-              >
-                {snapshot?.comparedToYesterday.transactionsDeltaPercent || "0%"}
-              </span>
+              {icon(txDelta)}
+              <span className={color(txDelta)}>{txDelta}</span>
               <span className="text-muted-foreground">vs yesterday</span>
             </div>
-          </div>
-
-          {/* Volume */}
-          <div className="bg-muted/50 space-y-1 rounded-lg p-4">
-            <p className="text-muted-foreground text-xs tracking-wide uppercase">
-              Volume
-            </p>
-            <p className="text-2xl font-bold">
-              {formatCurrency(snapshot?.transactions.volume || 0)}
-            </p>
+          )}
+          {stat(
+            "Volume",
+            money(tx?.attemptedVolume ?? tx?.volume ?? 0),
+            undefined,
             <div className="flex items-center gap-1 text-sm">
-              {getDeltaIcon(
-                snapshot?.comparedToYesterday.volumeDeltaPercent || "0%"
-              )}
-              <span
-                className={getDeltaColor(
-                  snapshot?.comparedToYesterday.volumeDeltaPercent || "0%"
-                )}
-              >
-                {snapshot?.comparedToYesterday.volumeDeltaPercent || "0%"}
-              </span>
+              {icon(volumeDelta)}
+              <span className={color(volumeDelta)}>{volumeDelta}</span>
               <span className="text-muted-foreground">vs yesterday</span>
             </div>
-          </div>
-
-          {/* Revenue */}
-          <div className="bg-muted/50 space-y-1 rounded-lg p-4">
-            <div className="flex items-center gap-2">
-              <DollarSign className="h-4 w-4 text-green-600" />
-              <p className="text-muted-foreground text-xs tracking-wide uppercase">
-                Revenue Est.
-              </p>
-            </div>
-            <p className="text-2xl font-bold text-green-600">
-              {formatCurrency(snapshot?.revenueEstimate || 0)}
-            </p>
+          )}
+          {stat(
+            "Revenue Est.",
+            money(snapshot?.revenueEstimate || 0),
+            <DollarSign className="h-4 w-4 text-green-600" />,
             <p className="text-muted-foreground text-xs">
-              Profit: {formatCurrency(snapshot?.transactions.profit || 0)}
+              Profit: {money(tx?.profit || 0)}
             </p>
-          </div>
-
-          {/* Users */}
-          <div className="bg-muted/50 space-y-1 rounded-lg p-4">
-            <div className="flex items-center gap-2">
-              <Users className="h-4 w-4 text-blue-600" />
-              <p className="text-muted-foreground text-xs tracking-wide uppercase">
-                Users
-              </p>
-            </div>
-            <p className="text-2xl font-bold">
-              {formatNumber(snapshot?.activeUsers || 0)}
-              <span className="text-muted-foreground text-sm font-normal">
-                {" "}
-                active
-              </span>
-            </p>
-            <p className="text-xs text-blue-600">
-              +{formatNumber(snapshot?.newUsers || 0)} new today
-            </p>
-          </div>
-
-          <div className="bg-muted/50 space-y-1 rounded-lg p-4">
-            <div className="flex items-center gap-2">
-              <ReceiptText className="h-4 w-4 text-indigo-600" />
-              <p className="text-muted-foreground text-xs tracking-wide uppercase">
-                Bills paid
-              </p>
-            </div>
-            <p className="text-2xl font-bold">
-              {formatNumber(snapshot?.billPayments?.successful || 0)}
-            </p>
-            <p className="text-muted-foreground text-xs">
-              {formatCurrency(snapshot?.billPayments?.volume || 0)} successful
-              volume
-            </p>
-          </div>
-        </div>
-
-        {/* Secondary Stats Row */}
-        <div className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-4">
-          {/* Success/Failed/Pending */}
-          <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/30">
-              <span className="text-sm font-bold text-green-600">
-                {snapshot?.transactions.successful || 0}
-              </span>
-            </div>
-            <span className="text-muted-foreground text-sm">Successful</span>
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30">
-              <span className="text-sm font-bold text-red-600">
-                {snapshot?.transactions.failed || 0}
-              </span>
-            </div>
-            <span className="text-muted-foreground text-sm">Failed</span>
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900/30">
-              <span className="text-sm font-bold text-amber-600">
-                {snapshot?.transactions.pending || 0}
-              </span>
-            </div>
-            <span className="text-muted-foreground text-sm">Pending</span>
-          </div>
-
-          {/* Wallet Flow */}
-          <div className="flex items-center gap-2">
-            <Wallet className="text-muted-foreground h-4 w-4" />
-            <span className="text-sm">
-              <span className="text-green-600">
-                +{formatCurrency(snapshot?.walletDeposits || 0)}
-              </span>
-              {" / "}
-              <span className="text-red-600">
-                -{formatCurrency(snapshot?.walletWithdrawals || 0)}
-              </span>
+          )}
+          {stat(
+            "Bills Paid",
+            number(
+              snapshot?.billPayments?.successCount ??
+                snapshot?.billPayments?.successful ??
+                0
+            ),
+            <ReceiptText className="h-4 w-4 text-indigo-600" />,
+            <span className="text-xs">
+              {delta(yesterday?.successfulBillPaymentsDeltaPercent)} vs
+              yesterday
             </span>
+          )}
+          {stat(
+            "Users",
+            `${number(snapshot?.activeUsers || 0)} active`,
+            <Users className="h-4 w-4 text-blue-600" />,
+            <p className="text-xs text-blue-600">
+              +{number(snapshot?.newUsers || 0)} new today
+            </p>
+          )}
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-4">
+          {status.map(([label, value, shade]) => (
+            <div key={label} className="flex items-center gap-3">
+              <div
+                className={`flex h-8 w-8 items-center justify-center rounded-full bg-${shade}-100 dark:bg-${shade}-900/30`}
+              >
+                <span className={`text-sm font-bold text-${shade}-600`}>
+                  {number(Number(value))}
+                </span>
+              </div>
+              <span className="text-muted-foreground text-sm">{label}</span>
+            </div>
+          ))}
+          <div className="grid grid-cols-1 gap-4 md:col-span-4 md:grid-cols-3">
+            {stat(
+              "Payment Received Amount",
+              money(snapshot?.paymentReceivedAmount || 0),
+              <DollarSign className="h-4 w-4 text-emerald-600" />,
+              <span className="text-xs">
+                {delta(yesterday?.paymentReceivedAmountDeltaPercent)} vs
+                yesterday
+              </span>
+            )}
+            {stat(
+              "Successful Wallet Withdrawals",
+              money(snapshot?.walletWithdrawals || 0),
+              <Wallet className="h-4 w-4 text-red-600" />
+            )}
+            {stat(
+              "Payments Received",
+              number(snapshot?.paymentReceivedCount || 0),
+              undefined,
+              <span className="text-xs">
+                {delta(yesterday?.paymentReceivedCountDeltaPercent)} vs
+                yesterday
+              </span>
+            )}
           </div>
         </div>
       </CardContent>
