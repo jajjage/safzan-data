@@ -16,7 +16,7 @@ import type { VirtualAccount } from "@/types/api.types";
 import { useMutation } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import { Copy, Eye, EyeOff, Loader2, Plus, Share2 } from "lucide-react";
-import { Dispatch, SetStateAction, useRef, useState } from "react";
+import { Dispatch, SetStateAction, useState } from "react";
 import { toast } from "sonner";
 
 interface BalanceCardProps {
@@ -43,12 +43,14 @@ export function BalanceCard({
   const [dialogOpen, setDialogOpen] = useState(false);
 
   const displayAccounts =
-    virtualAccounts?.filter((account) => !!account.accountNumber).map((account, index) => ({
-      id: account.id || account.accountNumber || `account-${index}`,
-      accountNumber: account.accountNumber,
-      bankName: account.bankName || virtualAccountBankName,
-      accountName: account.accountName || virtualAccountAccountName,
-    })) ||
+    virtualAccounts
+      ?.filter((account) => !!account.accountNumber)
+      .map((account, index) => ({
+        id: account.id || account.accountNumber || `account-${index}`,
+        accountNumber: account.accountNumber,
+        bankName: account.bankName || virtualAccountBankName,
+        accountName: account.accountName || virtualAccountAccountName,
+      })) ||
     (virtualAccountNumber
       ? [
           {
@@ -101,16 +103,15 @@ export function BalanceCard({
     }
   };
 
-  // Create virtual account mutation - now without BVN
+  const [idType, setIdType] = useState<"bvn" | "nin">("bvn");
+  const [idNumber, setIdNumber] = useState("");
   const createAccountMutation = useMutation({
-    mutationFn: () => userService.createVirtualAccount({}),
-    onSuccess: (response) => {
-      toast.success(
-        response.message || "Virtual account created successfully!"
-      );
-      // Call onAccountCreated to refetch user data
-      // Once user data is refetched, hasVirtualAccount will be true
-      // and the dialog will automatically show the account details
+    mutationFn: (
+      data: { bvn: string; nin?: never } | { nin: string; bvn?: never }
+    ) => userService.createVirtualAccount(data),
+    onSuccess: () => {
+      setIdNumber("");
+      toast.success("Virtual account created successfully!");
       onAccountCreated?.();
     },
     onError: (error: AxiosError<any>) => {
@@ -120,28 +121,72 @@ export function BalanceCard({
     },
   });
 
-  // Track if we've already attempted to create an account in this dialog session
-  const hasAttemptedCreationRef = useRef(false);
-
-  // Handle dialog open/close - auto-create virtual account when dialog opens
-  const handleDialogChange = (open: boolean) => {
-    setDialogOpen(open);
-
-    if (
-      open &&
-      !hasVirtualAccount &&
-      !hasAttemptedCreationRef.current &&
-      !createAccountMutation.isPending
-    ) {
-      hasAttemptedCreationRef.current = true;
-      createAccountMutation.mutate();
-    }
-
-    // Reset the flag when dialog closes
-    if (!open) {
-      hasAttemptedCreationRef.current = false;
-    }
-  };
+  if (!hasVirtualAccount) {
+    return (
+      <Card className="bg-primary text-primary-foreground w-full rounded-2xl p-4 shadow-lg md:p-6">
+        <h2 className="text-lg font-semibold">Generate your account number</h2>
+        <p className="mt-1 text-sm">
+          Enter your BVN or NIN to create a deposit account.
+        </p>
+        <form
+          className="mt-4 space-y-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (idNumber.length !== 11 || createAccountMutation.isPending)
+              return;
+            createAccountMutation.mutate(
+              idType === "bvn" ? { bvn: idNumber } : { nin: idNumber }
+            );
+          }}
+        >
+          <div className="flex gap-2">
+            {(["bvn", "nin"] as const).map((type) => (
+              <Button
+                key={type}
+                type="button"
+                variant={idType === type ? "secondary" : "ghost"}
+                aria-pressed={idType === type}
+                disabled={createAccountMutation.isPending}
+                onClick={() => {
+                  setIdType(type);
+                  setIdNumber("");
+                }}
+              >
+                {type.toUpperCase()}
+              </Button>
+            ))}
+          </div>
+          <input
+            className="w-full rounded-md bg-white px-3 py-2 text-black"
+            aria-label={idType.toUpperCase()}
+            placeholder={"Enter 11 digit " + idType.toUpperCase()}
+            inputMode="numeric"
+            autoComplete="off"
+            required
+            minLength={11}
+            disabled={createAccountMutation.isPending}
+            value={idNumber}
+            onChange={(event) =>
+              setIdNumber(event.target.value.replace(/\D/g, "").slice(0, 11))
+            }
+          />
+          <Button
+            type="submit"
+            disabled={idNumber.length !== 11 || createAccountMutation.isPending}
+          >
+            {createAccountMutation.isPending
+              ? "Generating account..."
+              : "Generate account number"}
+          </Button>
+          {createAccountMutation.isError && (
+            <p role="alert" className="text-sm">
+              Account creation failed. Check your details and try again.
+            </p>
+          )}
+        </form>
+      </Card>
+    );
+  }
 
   return (
     <Card className="bg-primary text-primary-foreground relative z-10 w-full rounded-t-2xl rounded-b-none p-4 shadow-lg md:p-6">
@@ -168,7 +213,7 @@ export function BalanceCard({
           </p>
         </div>
 
-        <Dialog open={dialogOpen} onOpenChange={handleDialogChange}>
+        <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogTrigger asChild>
             <Button className="h-9 gap-1.5 rounded-full bg-white/20 px-3 text-xs backdrop-blur-sm hover:bg-white/30 md:h-10 md:gap-2 md:px-4 md:text-sm">
               <Plus className="size-3.5 md:size-4" />
@@ -240,7 +285,9 @@ export function BalanceCard({
                 <div className="grid grid-cols-2 gap-4 p-4 pt-0 pb-6">
                   <Button
                     variant="outline"
-                    onClick={() => handleCopy(displayAccounts[0]?.accountNumber)}
+                    onClick={() =>
+                      handleCopy(displayAccounts[0]?.accountNumber)
+                    }
                   >
                     <Copy className="mr-2 size-4" /> Copy First
                   </Button>
